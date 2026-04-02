@@ -120,6 +120,15 @@ class OpenArm_v10HW : public hardware_interface::SystemInterface {
   // OpenArm instance
   std::unique_ptr<openarm::can::socket::OpenArm> openarm_;
 
+  // Runtime CAN mapping (defaults can be overridden by interface-specific mapping)
+  std::vector<openarm::damiao_motor::MotorType> motor_types_;
+  std::vector<uint32_t> send_can_ids_;
+  std::vector<uint32_t> recv_can_ids_;
+  openarm::damiao_motor::MotorType gripper_motor_type_ =
+      openarm::damiao_motor::MotorType::DM4310;
+  uint32_t gripper_send_can_id_ = 0x08;
+  uint32_t gripper_recv_can_id_ = 0x18;
+
   // Generated joint names for this arm instance
   std::vector<std::string> joint_names_;
 

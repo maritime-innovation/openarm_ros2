@@ -72,10 +72,29 @@ bool OpenArm_v10HW::parse_config(const hardware_interface::HardwareInfo& info) {
     }
   }
 
+  // Default CAN-ID mapping (OpenArm reference layout)
+  motor_types_ = DEFAULT_MOTOR_TYPES;
+  send_can_ids_ = DEFAULT_SEND_CAN_IDS;
+  recv_can_ids_ = DEFAULT_RECV_CAN_IDS;
+  gripper_motor_type_ = DEFAULT_GRIPPER_MOTOR_TYPE;
+  gripper_send_can_id_ = DEFAULT_GRIPPER_SEND_CAN_ID;
+  gripper_recv_can_id_ = DEFAULT_GRIPPER_RECV_CAN_ID;
+
+  // Temporary interface-specific mapping to match current bench wiring/IDs.
+  // This avoids hard crash during ros2_control init when IDs are non-contiguous.
+  if (can_interface_ == "can0") {
+    send_can_ids_ = {0x01, 0x02, 0x03, 0x04, 0x06, 0x07, 0x08};
+    recv_can_ids_ = {0x11, 0x12, 0x13, 0x14, 0x16, 0x17, 0x18};
+  } else if (can_interface_ == "can1") {
+    send_can_ids_ = {0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+    recv_can_ids_ = {0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18};
+  }
+
   RCLCPP_INFO(rclcpp::get_logger("OpenArm_v10HW"),
-              "Configuration: CAN=%s, arm_prefix=%s, hand=%s, can_fd=%s",
+              "Configuration: CAN=%s, arm_prefix=%s, hand=%s, can_fd=%s (send_ids=%zu)",
               can_interface_.c_str(), arm_prefix_.c_str(),
-              hand_ ? "enabled" : "disabled", can_fd_ ? "enabled" : "disabled");
+              hand_ ? "enabled" : "disabled", can_fd_ ? "enabled" : "disabled",
+              send_can_ids_.size());
   return true;
 }
 
@@ -137,15 +156,13 @@ hardware_interface::CallbackReturn OpenArm_v10HW::on_init(
       std::make_unique<openarm::can::socket::OpenArm>(can_interface_, can_fd_);
 
   // Initialize arm motors with V10 defaults
-  openarm_->init_arm_motors(DEFAULT_MOTOR_TYPES, DEFAULT_SEND_CAN_IDS,
-                            DEFAULT_RECV_CAN_IDS);
+  openarm_->init_arm_motors(motor_types_, send_can_ids_, recv_can_ids_);
 
   // Initialize gripper if enabled
   if (hand_) {
     RCLCPP_INFO(rclcpp::get_logger("OpenArm_v10HW"), "Initializing gripper...");
-    openarm_->init_gripper_motor(DEFAULT_GRIPPER_MOTOR_TYPE,
-                                 DEFAULT_GRIPPER_SEND_CAN_ID,
-                                 DEFAULT_GRIPPER_RECV_CAN_ID);
+    openarm_->init_gripper_motor(gripper_motor_type_, gripper_send_can_id_,
+                                 gripper_recv_can_id_);
   }
 
   // Initialize state and command vectors based on generated joint count
